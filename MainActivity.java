@@ -6,59 +6,88 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
-import android.view.Gravity;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.graphics.Color;
+import android.view.Gravity;
+import android.graphics.Typeface;
 
 public class MainActivity extends Activity {
+    private static final int REQUEST_PERMISSIONS = 10;
     private TextView status;
-    private static final int REQ = 44;
 
-    @Override public void onCreate(Bundle b) {
-        super.onCreate(b);
-        getWindow().getDecorView().setBackgroundColor(Color.rgb(10, 14, 30));
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.setPadding(28, 70, 28, 28);
+    @Override public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(32, 48, 32, 32);
+        layout.setGravity(Gravity.CENTER_HORIZONTAL);
 
         TextView title = new TextView(this);
-        title.setText("BABY AI"); title.setTextColor(Color.WHITE); title.setTextSize(34); title.setGravity(Gravity.CENTER);
-        TextView sub = new TextView(this);
-        sub.setText("Your Bengali + English voice assistant"); sub.setTextColor(Color.LTGRAY); sub.setTextSize(15); sub.setGravity(Gravity.CENTER);
+        title.setText("BabyAI");
+        title.setTextSize(32);
+        title.setTypeface(null, Typeface.BOLD);
+        layout.addView(title);
+
+        TextView subtitle = new TextView(this);
+        subtitle.setText("বাংলা + English Voice Assistant");
+        subtitle.setTextSize(18);
+        subtitle.setPadding(0, 16, 0, 32);
+        layout.addView(subtitle);
+
         status = new TextView(this);
-        status.setText("Ready. Tap Start Listening and allow microphone permission."); status.setTextColor(Color.WHITE); status.setTextSize(16); status.setGravity(Gravity.CENTER); status.setPadding(0, 50, 0, 40);
+        status.setText("Ready. Press START BABY AI.");
+        status.setTextSize(16);
+        status.setPadding(0, 8, 0, 24);
+        layout.addView(status);
 
-        Button start = new Button(this); start.setText("START BABY AI");
+        Button start = new Button(this);
+        start.setText("START BABY AI");
         start.setOnClickListener(v -> requestAndStart());
-        Button stop = new Button(this); stop.setText("STOP ASSISTANT");
-        stop.setOnClickListener(v -> { stopService(new Intent(this, VoiceAssistantService.class)); status.setText("Assistant stopped."); });
-        TextView note = new TextView(this);
-        note.setText("Commands: open YouTube / WhatsApp, call [number], search [topic], set alarm, open settings.\n\nThe microphone stays active only while the foreground service is running. Android shows a microphone notification. Continuous wake-word detection is not included in this free starter build.");
-        note.setTextColor(Color.LTGRAY); note.setTextSize(13); note.setPadding(4, 40, 4, 0);
+        layout.addView(start);
 
-        root.addView(title); root.addView(sub); root.addView(status);
-        root.addView(start, new LinearLayout.LayoutParams(-1, -2));
-        root.addView(stop, new LinearLayout.LayoutParams(-1, -2)); root.addView(note);
-        setContentView(root);
+        Button stop = new Button(this);
+        stop.setText("STOP BABY AI");
+        stop.setOnClickListener(v -> {
+            stopService(new Intent(this, VoiceAssistantService.class));
+            status.setText("BabyAI stopped.");
+        });
+        layout.addView(stop);
+
+        TextView help = new TextView(this);
+        help.setText("\nTry saying:\n• Open YouTube\n• Open WhatsApp\n• Open Settings\n• Search cats\n• Call 017...\n• Open alarm");
+        help.setTextSize(15);
+        layout.addView(help);
+        setContentView(layout);
     }
 
     private void requestAndStart() {
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ); return;
+        if (Build.VERSION.SDK_INT >= 23) {
+            java.util.ArrayList<String> needed = new java.util.ArrayList<>();
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+                needed.add(Manifest.permission.RECORD_AUDIO);
+            if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                needed.add(Manifest.permission.POST_NOTIFICATIONS);
+            if (!needed.isEmpty()) {
+                requestPermissions(needed.toArray(new String[0]), REQUEST_PERMISSIONS);
+                return;
+            }
         }
-        startAssistant();
+        startBaby();
     }
-    private void startAssistant() {
-        Intent i = new Intent(this, VoiceAssistantService.class);
-        if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
-        status.setText("BABY AI is listening. Speak in Bengali or English.");
+
+    private void startBaby() {
+        Intent intent = new Intent(this, VoiceAssistantService.class);
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent); else startService(intent);
+        status.setText("BabyAI is running. Use the microphone notification to keep track.");
     }
-    @Override public void onRequestPermissionsResult(int r, String[] p, int[] g) {
-        super.onRequestPermissionsResult(r,p,g);
-        if (r == REQ && g.length > 0 && g[0] == PackageManager.PERMISSION_GRANTED) startAssistant();
-        else status.setText("Microphone permission is required for voice commands.");
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode == REQUEST_PERMISSIONS) {
+            boolean mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+            if (mic) startBaby(); else status.setText("Microphone permission is required.");
+        }
     }
 }
